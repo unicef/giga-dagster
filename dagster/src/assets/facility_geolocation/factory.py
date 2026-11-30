@@ -680,7 +680,10 @@ def build_facility_geolocation_assets(  # noqa: C901
         config: FileConfig,
         adls_file_client: ADLSFileClient,
     ) -> Output[bytes]:
-        from src.utils.dq_kit_generator import generate_dq_kit_zip_bytes
+        from src.utils.dq_kit_generator import (
+            entity_plural_from_facility_type,
+            generate_dq_kit_zip_bytes,
+        )
 
         with get_db_context() as db:
             file_upload = db.scalar(
@@ -700,7 +703,7 @@ def build_facility_geolocation_assets(  # noqa: C901
             adls_client=adls_file_client,
             context=context,
             dataset_prefix=spec.paths.dq_directory,
-            entity_plural=f"{spec.facility_type.title()} facilities",
+            entity_plural=entity_plural_from_facility_type(spec.facility_type),
             map_filename_prefix=f"{spec.facility_type}_facility_map",
             include_master_export=False,
         )

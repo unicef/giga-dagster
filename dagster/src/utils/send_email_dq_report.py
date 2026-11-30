@@ -63,24 +63,17 @@ def _entity_for_dataset(
     return _entity_from_facility_type("school")
 
 
-def _metadata_fields_for_upload(
-    file_upload: FileUploadConfig,
-) -> list[dict[str, str]] | None:
-    """Load PDF metadata field defs from the facility profile when present."""
+def _facility_profile_for_upload(file_upload: FileUploadConfig):
+    """Return the ADLS facility profile for a geolocation upload, if any."""
     schema_key = file_upload.schema_key
     if not schema_key or file_upload.dataset != "geolocation":
         return None
     try:
         from src.facility_profiles import get_facility_profile
 
-        profile = get_facility_profile(schema_key)
+        return get_facility_profile(schema_key)
     except Exception:
         return None
-    form = profile.portal.metadata
-    if form is None:
-        return None
-    fields = form.pdf_field_defs()
-    return fields or None
 
 
 def _enrich_pdf_metadata_from_file_upload(
@@ -91,9 +84,14 @@ def _enrich_pdf_metadata_from_file_upload(
     """Attach filename, entity labels, upload metadata, and profile field defs."""
     if file_upload.original_filename:
         metadata["uploadedFileName"] = file_upload.original_filename
+
+    profile = _facility_profile_for_upload(file_upload)
+    resolved_type = facility_type or (
+        profile.facility_type if profile is not None else None
+    )
     metadata["entity"] = _entity_for_dataset(
         file_upload.dataset,
-        facility_type,
+        resolved_type,
     )
     try:
         upload_meta = ADLSFileClient().fetch_metadata_for_blob(file_upload.upload_path)
@@ -101,9 +99,12 @@ def _enrich_pdf_metadata_from_file_upload(
             metadata["uploadMetadata"] = {str(k): v for k, v in upload_meta.items()}
     except Exception:
         pass
-    metadata_fields = _metadata_fields_for_upload(file_upload)
-    if metadata_fields is not None:
-        metadata["metadataFields"] = metadata_fields
+    if profile is not None:
+        if profile.portal.metadata is not None:
+            fields = profile.portal.metadata.pdf_field_defs()
+            if fields:
+                metadata["metadataFields"] = fields
+        metadata["enableConnectivity"] = profile.dagster.enable_connectivity
 
 
 def _make_json_safe(obj: Any) -> Any:

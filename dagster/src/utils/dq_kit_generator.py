@@ -7,10 +7,24 @@ import io
 import zipfile
 
 from dagster import OpExecutionContext
-
 from src.constants import constants
 from src.utils.adls import ADLSFileClient
 from src.utils.filename import deconstruct_school_master_filename_components
+
+_ENTITY_PLURAL_BY_FACILITY_TYPE = {
+    "school": "Schools",
+    "health": "Health Facilities",
+}
+
+
+def entity_plural_from_facility_type(facility_type: str) -> str:
+    """UI/README plural label for a facility profile ``facility_type``."""
+    known = _ENTITY_PLURAL_BY_FACILITY_TYPE.get(facility_type)
+    if known is not None:
+        return known
+    singular = facility_type.replace("_", " ").strip() or "facility"
+    plural = singular if singular.endswith("s") else f"{singular}s"
+    return plural.title()
 
 
 def _safe_download(
@@ -169,12 +183,13 @@ def generate_dq_kit_zip_bytes(
         entries.append(
             (f"5_map_visualization/{map_filename_prefix}_{country_code}.html", data)
         )
+        entity_lower = entity_plural.lower()
         sections.append(
             (
                 "5_map_visualization/",
                 [
                     "*.html  - Interactive map showing approved (green) and",
-                    "          rejected (red) schools. Open in a web browser to view.",
+                    f"          rejected (red) {entity_lower}. Open in a web browser to view.",
                 ],
             )
         )
@@ -215,7 +230,12 @@ def generate_dq_kit_zip_bytes(
         zipf.writestr(
             "README.txt",
             generate_readme(
-                country_code, dataset, upload_id, original_filename, sections
+                country_code,
+                dataset,
+                upload_id,
+                original_filename,
+                sections,
+                entity_plural=entity_plural,
             ),
         )
         context.log.info("Added README.txt")
@@ -231,23 +251,28 @@ def generate_dq_kit_zip_bytes(
     return zip_bytes, filename
 
 
-_HOW_TO_USE_STEPS = {
-    "2_dq_summary/": "Review the DQ summary (2_dq_summary/*.json) for overall statistics.",
-    "3_approved_data/": (
-        "Check approved data (3_approved_data/*.csv) for schools ready to ingest."
-    ),
-    "4_rejected_data/": (
-        "Review rejected data (4_rejected_data/*.csv) to understand why rows "
-        "were rejected."
-    ),
-    "5_map_visualization/": (
-        "Open the map (5_map_visualization/*.html) for visual analysis."
-    ),
-    "6_duplicates_report/": (
-        "Check the duplicates report (6_duplicates_report/*.csv) to see whether "
-        "each duplicate group is already in Giga (master) or only within this file."
-    ),
-}
+def _how_to_use_steps(entity_plural: str) -> dict[str, str]:
+    entity_lower = entity_plural.lower()
+    return {
+        "2_dq_summary/": (
+            "Review the DQ summary (2_dq_summary/*.json) for overall statistics."
+        ),
+        "3_approved_data/": (
+            f"Check approved data (3_approved_data/*.csv) for {entity_lower} "
+            "ready to ingest."
+        ),
+        "4_rejected_data/": (
+            "Review rejected data (4_rejected_data/*.csv) to understand why rows "
+            "were rejected."
+        ),
+        "5_map_visualization/": (
+            "Open the map (5_map_visualization/*.html) for visual analysis."
+        ),
+        "6_duplicates_report/": (
+            "Check the duplicates report (6_duplicates_report/*.csv) to see whether "
+            "each duplicate group is already in Giga (master) or only within this file."
+        ),
+    }
 
 
 def generate_readme(
@@ -256,6 +281,7 @@ def generate_readme(
     upload_id: str,
     original_filename: str,
     sections: list[tuple[str, list[str]]],
+    entity_plural: str = "Schools",
 ) -> str:
     """Generate README content describing the actual DQ Kit contents."""
     contents = "\n\n".join(
@@ -264,14 +290,11 @@ def generate_readme(
     )
 
     included_folders = {folder for folder, _ in sections}
+    how_to_use = _how_to_use_steps(entity_plural)
     steps = "\n".join(
         f"{i}. {step}"
         for i, step in enumerate(
-            (
-                step
-                for folder, step in _HOW_TO_USE_STEPS.items()
-                if folder in included_folders
-            ),
+            (step for folder, step in how_to_use.items() if folder in included_folders),
             start=1,
         )
     )
@@ -284,6 +307,7 @@ def generate_readme(
 Upload ID:     {upload_id}
 Country:       {country_code}
 Dataset:       {dataset}
+Entity:        {entity_plural}
 Original File: {original_filename}
 
 ================================================================================
