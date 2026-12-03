@@ -12,8 +12,7 @@ Python functions — are now produced by the hourly/daily incremental pipeline i
 them have been retired. Every other script below that reads one of these tables
 (`isp_asn_country_mapping`, `all_gigameter_measurement_data_tb_physical`,
 `all_gigameter_measurement_data_daily`/`_weekly`, `all_gigameter_appversion_funnel`,
-`all_gigameter_registered_devices`, `all_gigameter_school_consistency_history`,
-`all_gigameter_funnelsummary`, `mng_gigameter_qos_*`, `all_gigameter_inc_ping_daily`) is unchanged
+`all_gigameter_registered_devices`, `all_gigameter_funnelsummary`, `mng_gigameter_qos_*`, `all_gigameter_inc_ping_daily`) is unchanged
 and keeps reading the same table names via `deps=[AssetKey(["incremental", ...])]` — only who
 populates them changed. Mirrors `unicef/giga-data-analytics#25`.
 
@@ -34,7 +33,6 @@ populates them changed. Mirrors `unicef/giga-data-analytics#25`.
 | `all_gigameter_appversion_funnel.sql` | `default.all_gigameter_appversion_funnel` | Device registration → data sent → version upgrade funnel | `gigameter_production_db`, `all_school_master` | |
 | `all_gigameter_registered_tb_physical.sql` | `default.all_gigameter_registered_tb_physical` | Registered schools/devices combined physical table | `gigameter_production_db`, `all_school_master` | |
 | `all_gigameter_registered_devices.sql` | `default.all_gigameter_registered_devices` | Device-level registration & activity summary | measurement data, appversion funnel | Planned (2nd iteration) |
-| `all_gigameter_school_consistency_history.sql` | `default.all_gigameter_school_consistency_history` | Weekly 30-day rolling consistency score per school | measurement data | |
 | `all_gigameter_funnelsummary.sql` | `default.all_gigameter_funnelsummary` | Country-level adoption funnel & QoS source summary | measurement data, `all_school_master`, QoS tables | |
 | `bra_nicbr_registered_schools.sql` | `default.bra_nicbr_registered_schools` | Brazil school NIC.BR registration summary | `school_master.bra`, `qos.bra`, FUST | Planned (2nd iteration) |
 | `bra_nicbr_daily.sql` | `default.bra_nicbr_daily` | Daily Brazil NIC.BR speed data with benchmark flags | `qos.bra`, `school_master.bra`, FUST | Planned (2nd iteration) |
@@ -46,7 +44,7 @@ populates them changed. Mirrors `unicef/giga-data-analytics#25`.
 
 ## Partitioning
 
-6 of 19 daily tables are partitioned, all by `country`. All the others are written unpartitioned.
+6 of 18 daily tables are partitioned, all by `country`. All the others are written unpartitioned.
 Because every daily script drops and recreates its table, a change to `partitioned_by` takes
 effect on the next run. See [the root README](../README.md#partitioning) for the convention.
 
@@ -61,7 +59,6 @@ effect on the next run. See [the root README](../README.md#partitioning) for the
 | `all_gigameter_measurement_data_weekly.sql` | `default.all_gigameter_measurement_data_weekly` | **Yes** | `country` |
 | `all_gigameter_registered_devices.sql` | `default.all_gigameter_registered_devices` | **Yes** | `country` |
 | `all_gigameter_registered_tb_physical.sql` | `default.all_gigameter_registered_tb_physical` | No | — |
-| `all_gigameter_school_consistency_history.sql` | `default.all_gigameter_school_consistency_history` | No | — |
 | `all_school_master.sql` | `default.all_school_master` | **Yes** | `country` |
 | `bra_benchmarkstatus_wow.sql` | `default.bra_benchmarkstatus_wow` | No | — |
 | `bra_nicbr_daily.sql` | `default.bra_nicbr_daily` | No | — |
@@ -108,10 +105,9 @@ Scripts are executed in dependency order via the `deps=[AssetKey(...)]` declarat
 15. mng_gigameter_qos_registered               ← incremental pipeline (all_gigameter_measurement_data, all_gigameter_registered_schools), #7
 16. all_gigameter_registered_devices           ← #2, incremental pipeline (all_gigameter_measurement_data), #7
 17. all_gigameter_inc_ping_daily               ← incremental pipeline (all_gigameter_measurement_data, all_ping_daily), #7
-18. all_gigameter_school_consistency_history   ← incremental pipeline (all_gmeter_only_measurements, all_gigameter_measurement_data)
 ```
 
-Steps 3–5, 7, 11, 14–18 depend on tables produced by the incremental pipeline
+Steps 3–5, 7, 11, 14–17 depend on tables produced by the incremental pipeline
 (`../incremental/`) rather than by another step in this chain — those dependencies are satisfied
 by the incremental Dagster assets, not by execution order here.
 
