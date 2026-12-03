@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from dateutil import parser
+
 from dagster import (
     RunConfig,
     RunRequest,
@@ -256,7 +258,7 @@ def _build_raw_uploads_sensor(
                 _automated_destinations(spec, path, components.country_code),
                 dataset_type=spec.dataset_type,
                 metadata={
-                    **metadata,
+                    **(metadata or {}),
                     "approval_dataset_label": spec.approval_label,
                     "facility_type": spec.facility_type,
                     "schema_key": schema_key,
@@ -265,8 +267,20 @@ def _build_raw_uploads_sensor(
                 domain=spec.domain,
                 country_code=components.country_code,
             )
+            # Same pattern as the old school_geolocation sensor: portal re-triggers
+            # rewrite dq_triggered_at, which must change run_key or Dagster dedupes.
+            dq_triggered_at = (metadata or {}).get("dq_triggered_at", "")
+            if dq_triggered_at:
+                try:
+                    parsed_date = parser.parse(dq_triggered_at)
+                    dq_triggered_at = parsed_date.strftime("%Y%m%d%H%M%S")
+                except Exception as exc:
+                    context.log.error(
+                        f"Failed to parse dq_triggered_at: {dq_triggered_at}: {exc}"
+                    )
+            run_key = f"{path}_{dq_triggered_at}" if dq_triggered_at else str(path)
             yield RunRequest(
-                run_key=str(path),
+                run_key=run_key,
                 run_config=RunConfig(ops=run_ops),
                 tags={
                     "country": components.country_code,
