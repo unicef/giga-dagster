@@ -19,6 +19,7 @@ from src.utils.schema import (
     get_primary_key,
     get_schema_columns,
 )
+from src.utils.spark import compute_row_hash
 
 adls_client = ADLSFileClient()
 
@@ -54,6 +55,10 @@ class ADLSDeltaIOManager(BaseConfigurableIOManager):
 
         if self._handle_truncate(context, output, config, full_table_name):
             return
+
+        # Signature is the pipeline's row hash. It is not a portal schema column.
+        if config.country_scoped and "signature" not in output.columns:
+            output = compute_row_hash(output, context)
 
         self._create_schema_if_not_exists(schema_tier_name)
         self._create_table_if_not_exists(context, output, schema_tier_name, table_name)
@@ -142,6 +147,12 @@ class ADLSDeltaIOManager(BaseConfigurableIOManager):
             columns = data.schema.fields
             partition_columns = ["date"]
         elif schema_name_for_tier == "custom_dataset" or run_config.country_scoped:
+            # Shared facility tables are created from this write. Signature is
+            # included here, so a later write does not add the column.
+            if run_config.country_scoped and "signature" not in data.columns:
+                raise ValueError(
+                    f"{full_table_name} must be created with a signature column"
+                )
             columns = data.schema.fields
             partition_columns = []
         else:
