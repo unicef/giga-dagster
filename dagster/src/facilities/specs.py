@@ -244,6 +244,11 @@ class FacilityGeolocationSpec:
         return self.metastore_schema_name or f"{self.domain}_{self.dataset_type}"
 
     @property
+    def registry_schema_key(self) -> str:
+        """Schema-registry key for this facility type, including its core."""
+        return self.paths.schema_keys[0]
+
+    @property
     def core_aliases(self) -> tuple[tuple[str, str], ...]:
         standard = (
             (self.giga_id_column, FACILITY_ID_COLUMN),

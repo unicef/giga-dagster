@@ -532,7 +532,7 @@ def build_facility_geolocation_assets(  # noqa: C901
     ) -> Output[sql.DataFrame]:
         schema_columns = get_schema_columns_for_config(
             dq_results.sparkSession,
-            config.metastore_schema,
+            spec.registry_schema_key,
             config,
         )
         passed, _ = split_facility_dq_rows(dq_results, schema_columns)

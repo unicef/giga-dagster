@@ -55,26 +55,26 @@ def _automated_destinations(
     )
     dq_path = f"{dq_root}/dq-overall/{country_code}/{stem}.parquet"
     common = {
-        "metastore_schema": spec.metastore_schema,
+        "metastore_schema": spec.registry_schema_key,
         "tier": DataTier.DATA_QUALITY_CHECKS,
     }
     return {
         spec.assets.raw: OpDestinationMapping(
             source_filepath=str(path),
             destination_filepath=str(path),
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.RAW,
         ),
         f"{prefix}_metadata": OpDestinationMapping(
             source_filepath=str(path),
             destination_filepath="",
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.BRONZE,
         ),
         spec.assets.bronze: OpDestinationMapping(
             source_filepath=str(path),
             destination_filepath=bronze_path,
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.BRONZE,
         ),
         spec.assets.dq_results: OpDestinationMapping(
@@ -130,7 +130,7 @@ def _automated_destinations(
         spec.assets.staging: OpDestinationMapping(
             source_filepath=dq_path,
             destination_filepath=_staging_table_path(spec),
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.STAGING,
         ),
         f"{prefix}_map": OpDestinationMapping(
@@ -162,7 +162,7 @@ def _shared_destination(
     return OpDestinationMapping(
         source_filepath=str(path),
         destination_filepath=f"{constants.silver_folder}/{schema}/{table}",
-        metastore_schema=spec.metastore_schema,
+        metastore_schema=spec.registry_schema_key,
         physical_schema=schema,
         table_name=table,
         country_scoped=True,
@@ -183,7 +183,7 @@ def _post_approval_destinations(
                 f"{constants.silver_folder}/manual-review/approved/"
                 f"{spec.facility_type}/{country_code}/{path.stem}.parquet"
             ),
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.SILVER,
         ),
         spec.assets.rejected_rows: _shared_destination(
@@ -213,7 +213,7 @@ def _post_approval_destinations(
         f"{prefix}_publish_complete": OpDestinationMapping(
             source_filepath=str(path),
             destination_filepath="",
-            metastore_schema=spec.metastore_schema,
+            metastore_schema=spec.registry_schema_key,
             tier=DataTier.SILVER,
         ),
     }
@@ -372,7 +372,7 @@ def _build_admin_delete_rows_sensor(
                     delete_asset: OpDestinationMapping(
                         source_filepath=str(path),
                         destination_filepath=_staging_table_path(spec),
-                        metastore_schema=spec.metastore_schema,
+                        metastore_schema=spec.registry_schema_key,
                         tier=DataTier.STAGING,
                     ),
                 },

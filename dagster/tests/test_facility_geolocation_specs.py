@@ -15,6 +15,7 @@ from src.sensors.facility_geolocation import schema_key_from_upload_path
 def test_school_spec_loads_from_facility_profile():
     assert SCHOOL_SPEC.paths.upload_directory == "facility-geolocation"
     assert SCHOOL_SPEC.paths.schema_keys == ("schools",)
+    assert SCHOOL_SPEC.registry_schema_key == "schools"
     assert SCHOOL_SPEC.paths.dq_directory == "school-geolocation"
     assert SCHOOL_SPEC.assets == derive_asset_names("schools")
     assert SCHOOL_SPEC.jobs == derive_job_names("schools")
@@ -74,6 +75,7 @@ def test_health_spec_uses_shared_core_and_health_extension():
     assert HEALTH_SPEC.govt_id_column == "facility_id_govt"
     assert HEALTH_SPEC.paths.upload_directory == "facility-geolocation"
     assert HEALTH_SPEC.paths.schema_keys == ("health_facilities",)
+    assert HEALTH_SPEC.registry_schema_key == "health_facilities"
     assert set(HEALTH_SPEC.columns.core).isdisjoint(HEALTH_SPEC.columns.extension)
     assert {"geo_latitude", "geo_longitude"}.issubset(HEALTH_SPEC.columns.core)
     assert "facility_health_type_govt" in HEALTH_SPEC.columns.extension

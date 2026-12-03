@@ -215,7 +215,7 @@ def build_facility_publish_assets(  # noqa: C901
             field.name
             for field in get_schema_columns(
                 spark.spark_session,
-                spec.metastore_schema,
+                spec.registry_schema_key,
             )
         ]
         rejected = rejected.select(
@@ -247,7 +247,7 @@ def build_facility_publish_assets(  # noqa: C901
             return _skipped_publish_output(config)
         schema_columns = get_schema_columns(
             spark.spark_session,
-            spec.metastore_schema,
+            spec.registry_schema_key,
         )
         current = _load_or_empty(
             spark.spark_session,
@@ -307,7 +307,7 @@ def build_facility_publish_assets(  # noqa: C901
         published = refresh_facility_signature(
             transform_types(
                 result.core,
-                spec.metastore_schema,
+                spec.registry_schema_key,
             ),
             "core_signature",
         )
@@ -362,7 +362,7 @@ def build_facility_publish_assets(  # noqa: C901
         published_extension = refresh_facility_signature(
             transform_types(
                 result.extension,
-                spec.metastore_schema,
+                spec.registry_schema_key,
             ),
             "extension_signature",
         )
