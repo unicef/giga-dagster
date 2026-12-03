@@ -251,20 +251,6 @@ def all_gigameter_funnelsummary(context: OpExecutionContext) -> None:
     key_prefix=["daily"],
     group_name="daily",
     deps=[
-        AssetKey(["incremental", "all_gigameter_measurement_data"]),
-        AssetKey(["incremental", "all_gmeter_only_measurements"]),
-    ],
-    compute_kind="trino",
-)
-@capture_op_exceptions
-def all_gigameter_school_consistency_history(context: OpExecutionContext) -> None:
-    _run_daily(context)
-
-
-@asset(
-    key_prefix=["daily"],
-    group_name="daily",
-    deps=[
         AssetKey(["daily", "all_gigameter_appversion_funnel"]),
         AssetKey(["incremental", "all_gigameter_measurement_data"]),
         AssetKey(["daily", "all_school_master"]),
