@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from src.facilities.projection import checksum_columns
 from src.facilities.specs import FACILITY_ID_COLUMN, FacilityGeolocationSpec
 
 if TYPE_CHECKING:
@@ -75,9 +76,7 @@ def facility_integrity_violations(
         f.lit("null_core_id").alias("issue"),
         f.col(FACILITY_ID_COLUMN),
     )
-    null_extension = extension_ids.where(
-        f.col(FACILITY_ID_COLUMN).isNull()
-    ).select(
+    null_extension = extension_ids.where(f.col(FACILITY_ID_COLUMN).isNull()).select(
         f.lit("null_extension_id").alias("issue"),
         f.col(FACILITY_ID_COLUMN),
     )
@@ -129,11 +128,11 @@ def facility_integrity_violations(
     )
     core_signature_values = [
         f.coalesce(f.col(column).cast("string"), f.lit("<null>"))
-        for column in sorted(set(core.columns) - {"core_signature"})
+        for column in checksum_columns(core.columns, "core_signature")
     ]
     extension_signature_values = [
         f.coalesce(f.col(column).cast("string"), f.lit("<null>"))
-        for column in sorted(set(extension.columns) - {"extension_signature"})
+        for column in checksum_columns(extension.columns, "extension_signature")
     ]
     core_signature_mismatch = core.where(
         f.col("core_signature").isNull()

@@ -29,12 +29,23 @@ def _source_column(
     raise ValueError(f"Approved facility data is missing required column: {source}")
 
 
+# Row hash added by the country-scoped writer after these checksums. It is not
+# a facility column, and hashing it would change core_signature on read-back.
+PIPELINE_ROW_HASH_COLUMN = "signature"
+
+
+def checksum_columns(columns, output_column: str) -> list[str]:
+    """Facility columns that belong in a core or extension checksum."""
+    excluded = {output_column, PIPELINE_ROW_HASH_COLUMN}
+    return sorted(column for column in columns if column not in excluded)
+
+
 def _signature(dataframe: "DataFrame", output_column: str) -> "DataFrame":
     from pyspark.sql import functions as f
 
     values = [
         f.coalesce(f.col(column).cast("string"), f.lit("<null>"))
-        for column in sorted(dataframe.columns)
+        for column in checksum_columns(dataframe.columns, output_column)
     ]
     return dataframe.withColumn(
         output_column,
@@ -47,8 +58,9 @@ def refresh_facility_signature(
     output_column: str,
 ) -> "DataFrame":
     """Recompute a projection signature after final schema type coercion."""
-    if output_column in dataframe.columns:
-        dataframe = dataframe.drop(output_column)
+    for column in (output_column, PIPELINE_ROW_HASH_COLUMN):
+        if column in dataframe.columns:
+            dataframe = dataframe.drop(column)
     return _signature(dataframe, output_column)
 
 
@@ -115,9 +127,7 @@ def project_facility_extension(
     )
     extension = approved.select(*selected)
     return (
-        _signature(extension, "extension_signature")
-        if include_signature
-        else extension
+        _signature(extension, "extension_signature") if include_signature else extension
     )
 
 

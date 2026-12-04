@@ -1,9 +1,13 @@
 import pytest
-from pyspark.sql import SparkSession
+from pyspark.sql import (
+    SparkSession,
+    functions as f,
+)
 from src.constants import StagingChangeType
 from src.facilities import (
     HEALTH_SPEC,
     merge_approved_facilities,
+    refresh_facility_signature,
     split_approved_facilities,
     validate_facility_frames,
 )
@@ -97,6 +101,23 @@ def test_dual_table_merge_handles_insert_update_and_delete(spark):
     validate_facility_frames(deleted.core, deleted.extension, HEALTH_SPEC)
     assert deleted.core.count() == 0
     assert deleted.extension.count() == 0
+
+
+def test_pipeline_row_hash_is_not_part_of_the_core_checksum(spark):
+    projected = split_approved_facilities(
+        _approved(spark, change_type=StagingChangeType.INSERT),
+        HEALTH_SPEC,
+        allow_missing=True,
+    )
+    stored_core = projected.core.withColumn("signature", f.lit("pipeline-row-hash"))
+
+    validate_facility_frames(stored_core, projected.extension, HEALTH_SPEC)
+
+    refreshed = refresh_facility_signature(stored_core, "core_signature")
+    assert "signature" not in refreshed.columns
+    assert (
+        refreshed.first()["core_signature"] == projected.core.first()["core_signature"]
+    )
 
 
 def test_integrity_validation_rejects_orphan_extension(spark):
