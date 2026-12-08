@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import VARCHAR, Boolean, DateTime, Float, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base_database import BaseModel
@@ -62,3 +63,6 @@ class SchemaVersionColumn(BaseModel):
     dynamic_max: Mapped[str | None] = mapped_column(VARCHAR(255), nullable=True)
     precision_min: Mapped[int | None] = mapped_column(Integer(), nullable=True)
     critical_for: Mapped[str | None] = mapped_column(VARCHAR(20), nullable=True)
+    column_kind: Mapped[str] = mapped_column(VARCHAR(20), nullable=False)
+    store_on_member_table: Mapped[bool | None] = mapped_column(Boolean(), nullable=True)
+    overridden_fields: Mapped[list | None] = mapped_column(JSONB(), nullable=True)

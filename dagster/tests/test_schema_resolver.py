@@ -4,6 +4,7 @@ import pytest
 from src.utils.schema_resolver import (
     combine_schema_columns,
     primary_key_name,
+    registry_table_columns,
     resolve_schema_columns,
     resolve_schema_columns_for_upload,
 )
@@ -203,6 +204,50 @@ def test_upload_without_schema_key_uses_current_resolved_schema():
         "school_id_govt",
         "education_level_govt",
     ]
+
+
+def test_member_override_replaces_only_the_fields_it_sets():
+    core = [
+        _column("facility_level", primary_key=False),
+    ]
+    core[0].domain_values = "Primary|Secondary"
+    core[0].description = "Core level"
+    override = _column("facility_level")
+    override.column_kind = "override"
+    override.overridden_fields = ["domain_values"]
+    override.domain_values = "Primary care|Hospital"
+    override.description = "Ignored because it is not overridden"
+
+    combined = combine_schema_columns(core, [override])
+
+    assert combined[0].domain_values == "Primary care|Hospital"
+    assert combined[0].description == "Core level"
+
+
+def test_member_redefinition_is_used_and_can_be_stored_on_both_tables():
+    core = [
+        _column("facility_id_giga", primary_key=True),
+        _column("country_code"),
+        _column("facility_level"),
+    ]
+    core[1].store_on_member_table = True
+    core[2].domain_values = "Primary|Secondary"
+    core[2].description = "Core level"
+    override = _column("facility_level")
+    override.column_kind = "override"
+    override.overridden_fields = ["domain_values", "store_on_member_table"]
+    override.domain_values = "Primary care|Hospital"
+    override.store_on_member_table = True
+    override.description = "Ignored because it is not overridden"
+    owned = _column("students_num")
+
+    core_names, member_names, resolved = registry_table_columns(core, [override, owned])
+
+    assert core_names == ("facility_id_giga", "country_code", "facility_level")
+    assert member_names == ("students_num", "country_code", "facility_level")
+    level = next(column for column in resolved if column.name == "facility_level")
+    assert level.domain_values == "Primary care|Hospital"
+    assert level.description == "Core level"
 
 
 def test_combine_schema_columns_and_primary_key_helpers():

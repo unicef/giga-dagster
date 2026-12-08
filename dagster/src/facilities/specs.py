@@ -47,7 +47,10 @@ def _validate_unique(values: tuple[str, ...], field_name: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class FacilityColumnOwnership:
-    """Source-column ownership for the combined approved facility record."""
+    """Source-column ownership for the combined approved facility record.
+
+    A name listed in both ``core`` and ``extension`` is stored on both tables.
+    """
 
     core: tuple[str, ...]
     extension: tuple[str, ...]
@@ -55,12 +58,6 @@ class FacilityColumnOwnership:
     def __post_init__(self) -> None:
         _validate_unique(self.core, "core columns")
         _validate_unique(self.extension, "extension columns")
-        overlap = set(self.core).intersection(self.extension)
-        if overlap:
-            raise ValueError(
-                "Core and extension columns must be disjoint; "
-                f"overlap: {sorted(overlap)}"
-            )
 
     @property
     def all(self) -> tuple[str, ...]:

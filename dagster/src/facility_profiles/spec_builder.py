@@ -14,7 +14,7 @@ from src.facilities.specs import (
 )
 from src.facility_profiles.schema import FacilityProfile
 from src.utils.db.primary import get_db_context
-from src.utils.schema_resolver import PostgresSchemaRegistry, resolve_schema_columns
+from src.utils.schema_resolver import PostgresSchemaRegistry, registry_table_columns
 
 
 def derive_asset_names(schema_key: str) -> FacilityAssetNames:
@@ -126,14 +126,12 @@ def load_columns_from_registry(
             )
         core_columns = registry.get_columns(registry.get_version(core, None))
         member_columns = registry.get_columns(registry.get_version(dataset, None))
-        # Also available via resolve helper for pin consistency checks.
-        _ = resolve_schema_columns(registry, schema_key)
+        core_names, extension_names, resolved = registry_table_columns(
+            core_columns, member_columns
+        )
+        domains, ranges = column_checks_from_registry(resolved)
 
-    ownership = FacilityColumnOwnership(
-        core=tuple(column.name for column in core_columns),
-        extension=tuple(column.name for column in member_columns),
-    )
-    domains, ranges = column_checks_from_registry([*core_columns, *member_columns])
+    ownership = FacilityColumnOwnership(core=core_names, extension=extension_names)
     return ownership, domains or None, ranges or None
 
 

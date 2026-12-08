@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from typing import Protocol
 
 from models.schema_registry import SchemaDataset, SchemaVersion, SchemaVersionColumn
@@ -70,20 +71,75 @@ class PostgresSchemaRegistry:
         )
 
 
+def _is_override(column: SchemaVersionColumn) -> bool:
+    return getattr(column, "column_kind", "owned") == "override"
+
+
+def _apply_override(
+    core: SchemaVersionColumn, override: SchemaVersionColumn | None
+) -> SchemaVersionColumn:
+    """A member override replaces only the settings that member set."""
+    if override is None:
+        return core
+    fields = list(getattr(override, "overridden_fields", None) or [])
+    if not fields:
+        return core
+    values = {
+        name: value for name, value in vars(core).items() if not name.startswith("_")
+    }
+    for field in fields:
+        values[field] = getattr(override, field)
+    return SimpleNamespace(**values)
+
+
 def combine_schema_columns(
     core_columns: list[SchemaVersionColumn],
     member_columns: list[SchemaVersionColumn],
 ) -> list[SchemaVersionColumn]:
+    overrides = {
+        column.name: column for column in member_columns if _is_override(column)
+    }
+    owned = [column for column in member_columns if not _is_override(column)]
     duplicate_names = sorted(
         {column.name for column in core_columns}.intersection(
-            column.name for column in member_columns
+            column.name for column in owned
         )
     )
     if duplicate_names:
         raise ValueError(
             "Core/member schema columns overlap: " + ", ".join(duplicate_names)
         )
-    return [*core_columns, *member_columns]
+    merged_core = [
+        _apply_override(column, overrides.get(column.name)) for column in core_columns
+    ]
+    return [*merged_core, *owned]
+
+
+def registry_table_columns(
+    core_columns: list[SchemaVersionColumn],
+    member_columns: list[SchemaVersionColumn],
+) -> tuple[tuple[str, ...], tuple[str, ...], list[SchemaVersionColumn]]:
+    """Return core-table names, member-table names, and the member's effective columns.
+
+    Override rows change the imported column. They are not extra columns.
+    A core column is also stored on the member table when its effective
+    ``store_on_member_table`` flag is true.
+    """
+    resolved = combine_schema_columns(core_columns, member_columns)
+    core_names = tuple(
+        column.name for column in core_columns if not _is_override(column)
+    )
+    core_name_set = set(core_names)
+    owned = [column.name for column in member_columns if not _is_override(column)]
+    owned_names = set(owned)
+    shared = [
+        column.name
+        for column in resolved
+        if column.name in core_name_set
+        and column.name not in owned_names
+        and bool(getattr(column, "store_on_member_table", False))
+    ]
+    return core_names, (*owned, *shared), resolved
 
 
 def _resolve_core_dataset(

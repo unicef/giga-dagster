@@ -116,15 +116,19 @@ def project_facility_extension(
             allow_missing=allow_missing,
         )
     ]
-    selected.extend(
-        _source_column(
-            approved,
-            source,
-            source,
-            allow_missing=allow_missing,
+    selected_names = {FACILITY_ID_COLUMN}
+    for source in spec.columns.extension:
+        if source in selected_names:
+            continue
+        selected_names.add(source)
+        selected.append(
+            _source_column(
+                approved,
+                source,
+                source,
+                allow_missing=allow_missing,
+            )
         )
-        for source in spec.columns.extension
-    )
     extension = approved.select(*selected)
     return (
         _signature(extension, "extension_signature") if include_signature else extension
