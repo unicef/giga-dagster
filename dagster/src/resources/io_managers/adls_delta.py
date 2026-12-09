@@ -154,7 +154,14 @@ class ADLSDeltaIOManager(BaseConfigurableIOManager):
                     f"{full_table_name} must be created with a signature column"
                 )
             columns = data.schema.fields
-            partition_columns = []
+            # Every shared facility table carries country_code, including the
+            # member tables. Partition the write when that column is present.
+            if run_config.country_scoped and any(
+                field.name == "country_code" for field in columns
+            ):
+                partition_columns = ["country_code"]
+            else:
+                partition_columns = []
         else:
             columns = get_schema_columns(spark, run_config.metastore_schema)
             partition_columns = []
