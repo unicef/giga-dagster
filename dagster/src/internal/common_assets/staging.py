@@ -396,6 +396,24 @@ class StagingStep:
             .option("mergeSchema", "true")
             .saveAsTable(self.staging_table_name)
         )
+        self._optimize_shared_staging()
+
+    def _optimize_shared_staging(self) -> None:
+        """Cluster this country's new staging files by upload_id.
+
+        The country partition limits the scan. Z-order keeps one upload in
+        its own files. New appends are not clustered until this runs again.
+        """
+        if not self.is_shared_staging:
+            return
+        country = self.country_code.replace("'", "")
+        statement = (
+            f"OPTIMIZE {self.staging_table_name} "
+            f"WHERE country_code = '{country}' "
+            f"ZORDER BY (upload_id)"
+        )
+        self.context.log.info(statement)
+        self.spark.sql(statement).collect()
 
     def _update_deletion_request_school_count(self, count: int) -> None:
         """Write the actual matched-row count back to the originating DeletionRequest."""
