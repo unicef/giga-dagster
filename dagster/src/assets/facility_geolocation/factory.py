@@ -255,7 +255,6 @@ def build_facility_geolocation_assets(  # noqa: C901
         full_table_name = spec.tables.metadata_full_name
         metadata_schema, metadata_table = full_table_name.split(".", 1)
         create_schema(session, metadata_schema)
-        column_names = {field.name for field in table_columns}
         create_delta_table(
             session,
             metadata_schema,
@@ -263,7 +262,6 @@ def build_facility_geolocation_assets(  # noqa: C901
             table_columns,
             context,
             if_not_exists=True,
-            partition_by=["country_code"] if "country_code" in column_names else None,
         )
         session.catalog.refreshTable(full_table_name)
         current_metadata_table = DeltaTable.forName(session, full_table_name)
