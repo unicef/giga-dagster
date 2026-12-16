@@ -32,6 +32,7 @@ from src.data_quality_checks.utils import (
     normalize_dq_results_map,
 )
 from src.facilities import FacilityGeolocationSpec
+from src.facilities.combine import combine_facility_tables
 from src.internal.common_assets.staging import StagingMode, StagingStep
 from src.resources import ResourceKey
 from src.schemas.file_upload import FileUploadConfig
@@ -111,7 +112,7 @@ def _load_current_facilities(
         extension = DeltaTable.forName(spark, extension_table).toDF()
         if "country_code" in extension.columns:
             extension = extension.filter(f.col("country_code") == country_code)
-        core = core.join(extension, on="facility_id_giga", how="left")
+        core = combine_facility_tables(core, extension)
 
     # Convert canonical core columns back to the facility's ingestion vocabulary.
     for source, canonical in spec.core_aliases:
