@@ -630,6 +630,13 @@ def _build_duplicate_50m_members(
         return spark.createDataFrame([], schema)
 
     identity_columns_with_row_num = [*_IDENTITY_COLUMNS, "row_num"]
+    for column in identity_columns_with_row_num:
+        if column not in file_points.columns:
+            file_points = file_points.copy()
+            file_points[column] = pd.NA
+        if reference_points is not None and column not in reference_points.columns:
+            reference_points = reference_points.copy()
+            reference_points[column] = pd.NA
     file_ids = set(members.loc[members["source"] == "file", "facility_id_giga"])
     if file_ids:
         file_identities = file_points[

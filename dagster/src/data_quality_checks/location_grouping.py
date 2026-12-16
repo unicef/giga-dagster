@@ -50,6 +50,24 @@ MEMBER_IDENTITY_SCHEMA = (
 # disambiguate, unlike file rows which may have physical dupes.
 MASTER_ROW_NUM = 1
 
+_REPORT_COLUMN_TYPES = {
+    "geo_latitude": "double",
+    "geo_longitude": "double",
+}
+
+
+def report_column(frame: sql.DataFrame, column: str) -> sql.Column:
+    """A report column, or null when this facility type does not have it.
+
+    School rows carry ``facility_level_govt``. A health-facility upload does
+    not. The duplicate report still has one schema for every facility type.
+    """
+    if column in frame.columns:
+        return f.col(column)
+    spark_type = _REPORT_COLUMN_TYPES.get(column, "string")
+    return f.lit(None).cast(spark_type)
+
+
 LOCATION_MEMBERS_SCHEMA = (
     f"{MEMBER_IDENTITY_SCHEMA}, duplicate_location_rows_id string, "
     "duplicate_location_rows_count int"
@@ -199,16 +217,16 @@ def build_reference_frame(
     if silver is None or "facility_id_govt" not in silver.columns:
         return None
 
-    missing = [column for column in columns if column not in silver.columns]
-    if missing:
-        logger.info(f"No location reference frame — silver is missing {missing}")
+    if "geo_latitude" not in silver.columns or "geo_longitude" not in silver.columns:
+        logger.info("No location reference frame — silver has no coordinates")
         return None
 
     upload_ids = upload.select("facility_id_govt").distinct()
-    return (
-        silver.where(~null_coordinates(silver))
-        .join(upload_ids, on="facility_id_govt", how="left_anti")
-        .select(*columns)
+    scoped = silver.where(~null_coordinates(silver)).join(
+        upload_ids, on="facility_id_govt", how="left_anti"
+    )
+    return scoped.select(
+        *[report_column(scoped, column).alias(column) for column in columns]
     )
 
 
@@ -259,8 +277,11 @@ def materialize_location_duplicate_members(
         "location_id", location_id_column()
     )
     file_members = flagged.select(
-        "facility_id_govt",
-        *DUPLICATE_REPORT_DISPLAY_COLUMNS,
+        report_column(flagged, "facility_id_govt").alias("facility_id_govt"),
+        *[
+            report_column(flagged, column).alias(column)
+            for column in DUPLICATE_REPORT_DISPLAY_COLUMNS
+        ],
         f.lit("file").alias("source"),
         f.col("dq_duplicate_location_rows_id").alias("duplicate_location_rows_id"),
         f.col("dq_duplicate_location_rows_count").alias(
@@ -281,8 +302,11 @@ def materialize_location_duplicate_members(
         reference.withColumn("location_id", location_id_column())
         .join(group_counts, on="location_id", how="inner")
         .select(
-            "facility_id_govt",
-            *DUPLICATE_REPORT_DISPLAY_COLUMNS,
+            report_column(reference, "facility_id_govt").alias("facility_id_govt"),
+            *[
+                report_column(reference, column).alias(column)
+                for column in DUPLICATE_REPORT_DISPLAY_COLUMNS
+            ],
             f.lit("master").alias("source"),
             hash_id_column(f.col("location_id")).alias("duplicate_location_rows_id"),
             f.col("dq_duplicate_location_rows_count").alias(

@@ -2,11 +2,27 @@ import hashlib
 
 import networkx as nx
 import pandas as pd
-
 from src.data_quality_checks.location_grouping import (
     assign_proximity_groups,
     hash_id_str,
+    materialize_location_duplicate_members,
 )
+
+
+def test_duplicate_report_fills_a_column_the_upload_does_not_have(spark):
+    upload = spark.createDataFrame(
+        [("gov-1", "Clinic", 1.0, 2.0, "North", "West", 1, "abc", 2, 1)],
+        "facility_id_govt string, facility_name string, geo_latitude double, "
+        "geo_longitude double, admin1 string, admin2 string, "
+        "dq_duplicate_location_rows_flag int, dq_duplicate_location_rows_id string, "
+        "dq_duplicate_location_rows_count int, row_num int",
+    )
+
+    members = materialize_location_duplicate_members(upload)
+    row = members.collect()[0]
+
+    assert row.facility_name == "Clinic"
+    assert row.facility_level_govt is None
 
 
 def test_hash_id_str_preserves_hashes_with_two_hex_letters():

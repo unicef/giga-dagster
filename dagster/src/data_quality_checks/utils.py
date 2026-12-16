@@ -38,6 +38,7 @@ from src.data_quality_checks.location_grouping import (
     DUPLICATE_REPORT_DISPLAY_COLUMNS,
     build_reference_frame,
     materialize_location_duplicate_members,
+    report_column,
 )
 from src.data_quality_checks.precision import precision_check
 from src.data_quality_checks.standard import standard_checks
@@ -860,7 +861,14 @@ def run_geolocation_checks(
         # Narrow columns, read by every grouped check below.
         reference = reference.cache()
         reference_points = reference.select(
-            "facility_id_giga", "facility_id_govt", *DUPLICATE_REPORT_DISPLAY_COLUMNS
+            *[
+                report_column(reference, column).alias(column)
+                for column in (
+                    "facility_id_giga",
+                    "facility_id_govt",
+                    *DUPLICATE_REPORT_DISPLAY_COLUMNS,
+                )
+            ]
         ).toPandas()
 
     # Numbered once here, before the location and 50m duplicate-member frames
