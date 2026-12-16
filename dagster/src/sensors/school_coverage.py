@@ -66,7 +66,7 @@ def school_master_coverage__raw_file_uploads_sensor(
                     tier=DataTier.DATA_QUALITY_CHECKS,
                 ),
                 "coverage_data_quality_results_summary": OpDestinationMapping(
-                    source_filepath=f"{constants.dq_results_folder}/{DOMAIN_DATASET_TYPE}/dq-overall/{country_code}/{stem}.csv",
+                    source_filepath=str(path),
                     destination_filepath=f"{constants.dq_results_folder}/{DOMAIN_DATASET_TYPE}/dq-summary/{country_code}/{stem}.json",
                     metastore_schema=METASTORE_SCHEMA,
                     tier=DataTier.DATA_QUALITY_CHECKS,
