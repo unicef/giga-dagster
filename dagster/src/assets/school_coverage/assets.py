@@ -11,6 +11,7 @@ from pyspark.sql import (
     SparkSession,
     functions as f,
 )
+from pyspark.sql.types import StringType, StructField, StructType
 from sqlalchemy import select
 from src.constants import DataTier
 from src.data_quality_checks.utils import (
@@ -186,7 +187,6 @@ def coverage_data_quality_results(
 async def coverage_data_quality_results_summary(
     context: OpExecutionContext,
     config: FileConfig,
-    coverage_raw: bytes,
     coverage_data_quality_results: sql.DataFrame,
     spark: PySparkResource,
 ) -> Output[dict]:
@@ -203,11 +203,15 @@ async def coverage_data_quality_results_summary(
     file_upload = FileUploadConfig.from_orm(file_upload)
     uploaded_columns = list(file_upload.column_to_schema_mapping.values())
 
-    with BytesIO(coverage_raw) as buffer:
-        buffer.seek(0)
-        pdf = pandas_loader(buffer, config.filepath, context=context)
-
-    df_raw = s.createDataFrame(pdf)
+    df_raw = s.createDataFrame(
+        [],
+        StructType(
+            [
+                StructField(col, StringType())
+                for col in file_upload.column_to_schema_mapping
+            ]
+        ),
+    )
     dq_summary_statistics = build_dq_summary_statistics(
         s,
         coverage_data_quality_results,
